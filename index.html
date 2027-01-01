@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#07111f">
+    <title>HADI AI EARLY MOVE DETECTOR</title>
+    <style>
+*{box-sizing:border-box}body{margin:0;background:#07111f;color:#e8eef8;font-family:Tahoma,Arial,sans-serif}
+header{padding:22px 16px;background:linear-gradient(120deg,#10243e,#123b45);border-bottom:1px solid #24425e}
+h1{font-size:21px;margin:0 0 8px}small,.muted{color:#9bb0c8}.wrap{max-width:1100px;margin:auto;padding:14px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select,input{background:#12243a;color:#fff;border:1px solid #2a4664;border-radius:9px;padding:10px}
+button{cursor:pointer;background:#087e75;border:0;font-weight:bold}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.card,.signal{background:#102137;border:1px solid #203c59;border-radius:13px;padding:13px}
+.big{font-size:22px;font-weight:bold;margin-top:8px}.signal{margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.long{color:#39d98a}.short{color:#ff6875}.warn{color:#ffca66}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px;border-bottom:1px solid #263d56;text-align:right}
+.pill{border-radius:20px;padding:4px 8px;background:#203b55;font-size:11px}
+footer{padding:20px;color:#8297ae;font-size:12px;line-height:1.8}
+</style></head>
+    <body>
+      <header>
+        <div class="wrap">
+          <h1>HADI AI EARLY MOVE DETECTOR</h1>
+          <div class="muted">رادار زودهنگام فرصت‌های صعود و نزول بازار</div>
+        </div>
+      </header>
+      <main class="wrap">
+        <div class="toolbar">
+          <input id="api" style="flex:1;min-width:220px" value="https://billowing-river-b3fc.malos-play.workers.dev" placeholder="آدرس Worker">
+          <select id="side">
+            <option value="both">همه سیگنال‌ها</option>
+            <option value="LONG">فقط LONG</option>
+            <option value="SHORT">فقط SHORT</option>
+          </select>
+          <button onclick="saveApi();load()">اتصال و بروزرسانی</button>
+          <button onclick="load()">رفرش</button>
+        </div>
+        <div class="cards">
+          <div class="card">وضعیت اتصال<div class="big" id="health">در انتظار</div>
+        </div>
+        <div class="card">تعداد سیگنال‌ها<div class="big" id="count">۰</div>
+      </div>
+      <div class="card">قوی‌ترین امتیاز<div class="big" id="best">—</div>
+    </div>
+    <div class="card">آخرین اسکن<div class="big" id="last">—</div>
+  </div>
+</div>
+<h3>سیگنال‌های فعال</h3>
+<div id="list" class="muted">برای شروع، آدرس Worker را وارد کن.</div>
+<footer>این سامانه ابزار تحلیل آزمایشی است، نه توصیه مالی. امتیاز فنی احتمال سود نیست. نسخه اولیه از داده‌های Binance Spot و قواعد EMA، RSI، ATR، حجم و مومنتوم استفاده می‌کند؛ هنوز مدل یادگیری ماشین آموزش‌دیده نیست. معاملات اهرمی و سفارش خودکار انجام نمی‌شود.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function base(){return ($("api").value||localStorage.getItem("hadi_api")||"https://billowing-river-b3fc.malos-play.workers.dev").trim().replace(/\/+$/,"")}
+function saveApi(){localStorage.setItem("hadi_api",base())}
+function fmt(n){return Number(n).toLocaleString("en-US",{maximumFractionDigits:8})}
+async function load(){
+ const b=base(); if(!b){$("health").textContent="آدرس لازم است";return}
+ saveApi(); $("health").textContent="در حال اتصال…";
+ try{
+  const h=await fetch(b+"/api/health").then(r=>r.json()); if(!h.ok)throw Error(h.error||"API error");
+  $("health").textContent="متصل";
+  const q=new URLSearchParams({min_score:"65",side:$("side").value});
+  const d=await fetch(b+"/api/signals?"+q).then(r=>r.json()); if(!d.ok)throw Error(d.error||"signals error");
+  const arr=d.signals||[]; $("count").textContent=arr.length; $("best").textContent=arr.length?Math.max(...arr.map(x=>x.score))+"/100":"—";
+  const st=await fetch(b+"/api/scan-status").then(r=>r.json()); $("last").textContent=st.lastScan?new Date(st.lastScan.scanned_at).toLocaleTimeString("fa-IR"):"—";
+  $("list").innerHTML=arr.length?arr.map(s=>`<section class="signal">
+  <div class="row"><b>${s.symbol}</b><span class="${s.side==="LONG"?"long":"short"}">${s.side}</span><span class="pill">${s.score}/100</span><span class="warn">${s.stage==="EARLY_WARNING"?"هشدار زودهنگام":"تأیید ورود"}</span></div>
+  <div class="row muted" style="margin-top:12px"><span>قیمت/ورود: ${fmt(s.entry)}</span><span>حد ضرر: ${fmt(s.stop)}</span></div>
+  <div class="row muted"><span>هدف ۱: ${fmt(s.tp1)}</span><span>هدف ۲: ${fmt(s.tp2)}</span><span>هدف ۳: ${fmt(s.tp3)}</span></div>
+  <div class="row muted"><span>RSI: ${fmt(s.rsi)}</span><span>حجم نسبی: ${fmt(s.relative_volume)}</span><span>${new Date(s.created_at).toLocaleString("fa-IR")}</span></div>
+  </section>`).join(""):"هنوز سیگنالی با امتیاز ۶۵ یا بیشتر ثبت نشده است.";
+ }catch(e){$("health").textContent="خطا";$("list").textContent="خطا در اتصال: "+e.message}
+}
+$("api").value=localStorage.getItem("hadi_api")||"https://billowing-river-b3fc.malos-play.workers.dev";
+load(); setInterval(load,60000);
+</script></body>
+</html>
